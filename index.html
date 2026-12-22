@@ -40,6 +40,11 @@ const ler=(k,p)=>{try{return JSON.parse(localStorage.getItem(k))??p}catch{return
 const gravar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('status').textContent='Memória cheia: use menos canais.'}};
 let cfg=ler('cfg',{chave:'',canais:'',bloq:'gameplay, jogando, live, ao vivo, minecraft, roblox, free fire, fortnite, react'});
 let lista=ler('lista',[]), canal=null, limite=60, player, tocando=false;
+const PADRAO='brcartoonnetworkvideos OReinoInfantil Contosdefadascomagigi CaillouPortugueseWildbrain OsHeróisdaCidadePortuguês AsMeninasSuperpoderosasBR PicaPau DiscoveryKidsBR BiaeNinoOficial 3palavrinhas BobZoom PeixonauTube UrsossemCursobr turmadamonica AventurascomosKratts NickelodeonEmPortugues Ben10Brasil Mashaurso TomtheTowTruck_Portuguese palavracantada historiadeninarbr.bedtimes9446 Miraculous_Ladybug_Brasil MarvelHQBR PJMasksemPortugues BabyFirstBrasil OShowDaLuna'.split(' ').map(c=>'@'+c);
+if(cfg.v!==2){
+  const meus=cfg.canais.split('\n').map(c=>c.trim()).filter(c=>c.startsWith('@'));
+  cfg={...cfg,v:2,canais:[...new Set([...meus,...PADRAO])].join('\n')};gravar('cfg',cfg);
+}
 const limpo=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 async function api(rota,p){
   const r=await fetch('https://www.googleapis.com/youtube/v3/'+rota+'?'+new URLSearchParams({...p,key:cfg.chave}));
@@ -109,7 +114,7 @@ $('bPais').onclick=()=>{
   $('pais').hidden=false;$('inicio').hidden=true;
 };
 $('bSalvar').onclick=async()=>{
-  cfg={chave:$('chave').value.trim(),canais:$('canais').value,bloq:$('bloq').value};gravar('cfg',cfg);
+  cfg={...cfg,carregado:1,chave:$('chave').value.trim(),canais:$('canais').value,bloq:$('bloq').value};gravar('cfg',cfg);
   $('bSalvar').disabled=true;await atualizar();$('bSalvar').disabled=false;
 };
 // controle remoto do Fire TV
@@ -125,6 +130,10 @@ addEventListener('keydown',e=>{
   if(melhor){e.preventDefault();melhor.focus();melhor.scrollIntoView({block:'nearest'})}
 });
 mostrar();
+if(cfg.chave&&!cfg.carregado){
+  $('msg').textContent='Carregando os desenhos, aguarde...';
+  atualizar().then(()=>{cfg.carregado=1;gravar('cfg',cfg)});
+}
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body></html>
