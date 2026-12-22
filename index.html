@@ -19,7 +19,8 @@ section{padding:12px}section label{display:block;margin:12px 0 4px}
 textarea,section input{width:100%;box-sizing:border-box}
 #tela{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
 #tela iframe{flex:1;border:0;width:100%}
-#tela div{display:flex;gap:8px;justify-content:center;padding:8px;margin-top:auto}
+#tela div{display:flex;gap:8px;justify-content:center;padding:8px;position:absolute;left:0;right:0;bottom:0;transition:opacity .3s}
+#tela.cheio div{opacity:0}
 [hidden]{display:none!important}
 </style></head><body>
 <header><h1>📺 Meus Desenhos</h1><button id="bInicio">Início</button><button id="bPais">Pais</button></header>
@@ -102,7 +103,7 @@ function tocar(id){
   $('tela').hidden=false;tocando=true;
   const f=trocar('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin}));
   player=window.YT?.Player?new YT.Player(f,{events:{onApiChange:semLegenda,onStateChange:e=>{if(e.data===1)semLegenda();if(e.data===0)fechar()}}}):null;
-  ajustar();history.pushState({v:1},'');$('bPlay').focus();
+  ajustar();history.pushState({v:1},'');$('bPlay').focus();mostrarBotoes();
 }
 function fechar(){if(tocando)history.back()}
 // desliga as legendas do player (recurso nao oficial do YouTube)
@@ -111,11 +112,24 @@ function semLegenda(){try{player.unloadModule('captions');player.unloadModule('c
 function ajustar(){
   const p=$('player');p.style.cssText='';
   if(!ler('leve',false)||!tocando)return;
-  const d=devicePixelRatio||1,w=Math.round(854/d),h=Math.round(480/d),alto=$('tela').clientHeight-$('bVoltar').parentElement.offsetHeight;
+  const d=devicePixelRatio||1,w=Math.round(854/d),h=Math.round(480/d),alto=$('tela').clientHeight;
   const k=Math.min($('tela').clientWidth/w,alto/h);
   p.style.cssText=`position:absolute;flex:none;width:${w}px;height:${h}px;left:${($('tela').clientWidth-w*k)/2}px;top:${(alto-h*k)/2}px;transform:scale(${k});transform-origin:0 0`;
 }
 addEventListener('resize',ajustar);
+// tela cheia: os botoes somem sozinhos; a primeira tecla ou toque so os mostra de volta
+let timerBotoes;
+function mostrarBotoes(){
+  $('tela').classList.remove('cheio');clearTimeout(timerBotoes);
+  timerBotoes=setTimeout(()=>{if(player?.getPlayerState?.()===2)mostrarBotoes();else $('tela').classList.add('cheio')},4000);
+}
+function acordar(e){
+  if(!tocando)return;
+  if($('tela').classList.contains('cheio')){e.preventDefault();e.stopImmediatePropagation()}
+  mostrarBotoes();
+}
+addEventListener('keydown',acordar,true);
+$('bVoltar').parentElement.addEventListener('click',acordar,true);
 const rotuloLeve=()=>$('bLeve').textContent='🐢 Modo leve: '+(ler('leve',false)?'ligado':'desligado');
 $('bLeve').onclick=()=>{gravar('leve',!ler('leve',false));rotuloLeve()};
 rotuloLeve();
