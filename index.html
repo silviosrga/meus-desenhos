@@ -31,6 +31,8 @@ textarea,section input{width:100%;box-sizing:border-box}
 <label>Canais liberados</label><textarea id="canais" rows="6" readonly></textarea>
 <label>Bloquear títulos com estas palavras</label><textarea id="bloq" rows="3" readonly></textarea>
 <p><button id="bSalvar">Salvar e atualizar</button></p><p id="status"></p>
+<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Configurar outro aparelho</button></p>
+<div id="qr"></div>
 </section>
 <div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
  sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe>
@@ -145,6 +147,31 @@ async function ler_lista(){
     if($('status').textContent==='Pronto!'){cfg.em=Date.now();gravar('cfg',cfg)}
   }
 }
+// chave: copiar ou passar para outro aparelho pelo QR (vai depois do #, não é enviada ao servidor)
+const recebida=/^#k=([\w-]{20,80})$/.exec(location.hash);
+if(recebida){cfg={...cfg,chave:recebida[1],em:0};gravar('cfg',cfg)}
+if(location.hash.startsWith('#k='))history.replaceState(null,'',location.pathname);
+const limparQR=()=>$('qr').replaceChildren();
+$('bInicio').addEventListener('click',limparQR);$('bPais').addEventListener('click',limparQR);
+$('bCopiar').onclick=async()=>{
+  if(!cfg.chave){$('status').textContent='Salve a chave primeiro.';return}
+  try{await navigator.clipboard.writeText(cfg.chave);$('status').textContent='Chave copiada.'}
+  catch{$('status').textContent='Não consegui copiar neste aparelho.'}
+};
+$('bQR').onclick=()=>{
+  if(!cfg.chave){$('status').textContent='Salve a chave primeiro.';return}
+  const desenhar=()=>{
+    const q=qrcode(0,'M');q.addData(location.origin+location.pathname+'#k='+cfg.chave);q.make();
+    const i=new Image();i.src=q.createDataURL(6,24);i.alt='QR';i.style.maxWidth='100%';
+    const p=document.createElement('p');p.textContent='Aponte a câmera do outro aparelho. Não fotografe nem compartilhe.';
+    $('qr').replaceChildren(p,i);
+  };
+  if(window.qrcode)return desenhar();
+  const sc=document.createElement('script');
+  sc.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';sc.integrity='sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';sc.crossOrigin='anonymous';
+  sc.onload=desenhar;sc.onerror=()=>{$('status').textContent='Sem internet para gerar o QR.'};
+  document.head.append(sc);
+};
 sincronizar();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sincronizar()});
 </script>
