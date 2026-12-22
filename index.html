@@ -31,7 +31,7 @@ textarea,section input{width:100%;box-sizing:border-box}
 <label>Canais liberados</label><textarea id="canais" rows="6" readonly></textarea>
 <label>Bloquear títulos com estas palavras</label><textarea id="bloq" rows="3" readonly></textarea>
 <p><button id="bSalvar">Salvar e atualizar</button></p><p id="status"></p>
-<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Receber chave pelo celular</button> <button id="bBaixar">⬇️ Baixar o app (QR)</button></p>
+<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Receber chave pelo celular</button> <button id="bBaixar">⬇️ Baixar o app (QR)</button> <button id="bAtualizar">🔄 Atualizar o app</button></p>
 <div id="qr"></div>
 </section>
 <div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
@@ -166,6 +166,7 @@ function comQR(feito){
   sc.onload=feito;sc.onerror=()=>{$('status').textContent='Sem internet para gerar o QR.'};
   document.head.append(sc);
 }
+$('bAtualizar').onclick=()=>location.replace(location.pathname+'?v='+Date.now());
 $('bBaixar').onclick=()=>{
   limparQR();
   comQR(()=>{
