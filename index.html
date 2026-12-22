@@ -31,7 +31,7 @@ textarea,section input{width:100%;box-sizing:border-box}
 <label>Canais liberados</label><textarea id="canais" rows="6" readonly></textarea>
 <label>Bloquear títulos com estas palavras</label><textarea id="bloq" rows="3" readonly></textarea>
 <p><button id="bSalvar">Salvar e atualizar</button></p><p id="status"></p>
-<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Configurar outro aparelho</button></p>
+<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Receber chave pelo celular</button></p>
 <div id="qr"></div>
 </section>
 <div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
@@ -147,31 +147,63 @@ async function ler_lista(){
     if($('status').textContent==='Pronto!'){cfg.em=Date.now();gravar('cfg',cfg)}
   }
 }
-// chave: copiar ou passar para outro aparelho pelo QR (vai depois do #, não é enviada ao servidor)
-const recebida=/^#k=([\w-]{20,80})$/.exec(location.hash);
-if(recebida){cfg={...cfg,chave:recebida[1],em:0};gravar('cfg',cfg)}
-if(location.hash.startsWith('#k='))history.replaceState(null,'',location.pathname);
-const limparQR=()=>$('qr').replaceChildren();
+// chave: copiar, ou receber de um celular seu (vai criptografada pelo ntfy.sh)
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const deb64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const RSA={name:'RSA-OAEP',hash:'SHA-256'};
+let escuta=null;
+const limparQR=()=>{escuta?.close();escuta=null;$('qr').replaceChildren()};
 $('bInicio').addEventListener('click',limparQR);$('bPais').addEventListener('click',limparQR);
 $('bCopiar').onclick=async()=>{
   if(!cfg.chave){$('status').textContent='Salve a chave primeiro.';return}
   try{await navigator.clipboard.writeText(cfg.chave);$('status').textContent='Chave copiada.'}
   catch{$('status').textContent='Não consegui copiar neste aparelho.'}
 };
-$('bQR').onclick=()=>{
-  if(!cfg.chave){$('status').textContent='Salve a chave primeiro.';return}
-  const desenhar=()=>{
-    const q=qrcode(0,'M');q.addData(location.origin+location.pathname+'#k='+cfg.chave);q.make();
-    const i=new Image();i.src=q.createDataURL(6,24);i.alt='QR';i.style.maxWidth='100%';
-    const p=document.createElement('p');p.textContent='Aponte a câmera do outro aparelho. Não fotografe nem compartilhe.';
-    $('qr').replaceChildren(p,i);
-  };
-  if(window.qrcode)return desenhar();
+function comQR(feito){
+  if(window.qrcode)return feito();
   const sc=document.createElement('script');
   sc.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';sc.integrity='sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';sc.crossOrigin='anonymous';
-  sc.onload=desenhar;sc.onerror=()=>{$('status').textContent='Sem internet para gerar o QR.'};
+  sc.onload=feito;sc.onerror=()=>{$('status').textContent='Sem internet para gerar o QR.'};
   document.head.append(sc);
+}
+$('bQR').onclick=async()=>{
+  limparQR();
+  const par=await crypto.subtle.generateKey({...RSA,modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},false,['encrypt','decrypt']);
+  const canal='md-'+b64(crypto.getRandomValues(new Uint8Array(18)));
+  const publica=b64(await crypto.subtle.exportKey('spki',par.publicKey));
+  comQR(()=>{
+    const q=qrcode(0,'L');q.addData(location.origin+location.pathname+'#p='+canal+'.'+publica);q.make();
+    const i=new Image();i.src=q.createDataURL(4,16);i.alt='QR';i.style.maxWidth='100%';
+    const p=document.createElement('p');p.textContent='Leia com a câmera do celular que já tem a chave.';
+    $('qr').replaceChildren(p,i);i.onload=()=>i.scrollIntoView({block:'nearest'});
+    escuta=new EventSource('https://ntfy.sh/'+canal+'/sse');
+    escuta.onmessage=async e=>{
+      try{
+        const texto=deb64(JSON.parse(e.data).message);
+        const chave=new TextDecoder().decode(await crypto.subtle.decrypt(RSA,par.privateKey,texto));
+        if(!/^[\w-]{20,80}$/.test(chave))return;
+        cfg={...cfg,chave,em:0};gravar('cfg',cfg);limparQR();
+        $('chave').value=chave;$('status').textContent='Chave recebida! Carregando os desenhos...';
+        await sincronizar();
+      }catch{}
+    };
+  });
 };
+async function enviarChave(){
+  const m=/^#p=(md-[\w-]{24})\.([\w-]{300,500})$/.exec(location.hash);
+  if(location.hash.startsWith('#p='))history.replaceState(null,'',location.pathname);
+  if(!m)return;
+  if(!cfg.chave){alert('Este navegador ainda não tem a chave salva.');return}
+  if(!confirm('Enviar a chave para o outro aparelho?\nSó confirme se o QR está num aparelho SEU.'))return;
+  try{
+    const publica=await crypto.subtle.importKey('spki',deb64(m[2]),RSA,false,['encrypt']);
+    const corpo=b64(await crypto.subtle.encrypt(RSA,publica,new TextEncoder().encode(cfg.chave)));
+    const r=await fetch('https://ntfy.sh/'+m[1],{method:'POST',body:corpo});
+    alert(r.ok?'Chave enviada!':'Não consegui enviar. Tente de novo.');
+  }catch{alert('Não consegui enviar. Tente de novo.')}
+}
+addEventListener('hashchange',enviarChave);
+enviarChave();
 sincronizar();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sincronizar()});
 </script>
