@@ -95,10 +95,12 @@ function mostrar(){
 function tocar(id){
   $('tela').hidden=false;tocando=true;
   $('player').contentWindow.location.replace('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin}));
-  if(window.YT&&!player) player=new YT.Player('player',{events:{onStateChange:e=>{if(e.data===0)fechar()}}});
+  if(window.YT&&!player) player=new YT.Player('player',{events:{onApiChange:semLegenda,onStateChange:e=>{if(e.data===1)semLegenda();if(e.data===0)fechar()}}});
   ajustar();history.pushState({v:1},'');$('bPlay').focus();
 }
 function fechar(){if(tocando)history.back()}
+// desliga as legendas do player (recurso nao oficial do YouTube)
+function semLegenda(){try{player.unloadModule('captions');player.unloadModule('cc')}catch{}}
 // Modo leve: desenha o player pequeno (cerca de 480p) e amplia, para o YouTube mandar resolucao menor
 function ajustar(){
   const p=$('player');p.style.cssText='';
