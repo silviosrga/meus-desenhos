@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Meus Desenhos</title>
+<style>
+body{margin:0;background:#12204a;color:#fff;font:18px system-ui,sans-serif}
+header{display:flex;gap:8px;padding:12px;flex-wrap:wrap;align-items:center}
+h1{font-size:22px;margin:0 auto 0 0}
+button,input,textarea{font:inherit;border-radius:12px;border:4px solid transparent;padding:10px 14px}
+button{background:#ffd23f;color:#12204a;cursor:pointer}
+button:focus,input:focus,textarea:focus{border-color:#ff5d8f;outline:0}
+#q{width:100%;box-sizing:border-box}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;padding:12px}
+.grade button{background:#243571;color:#fff;padding:6px;text-align:left}
+.grade img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block}
+.grade button.canal img{aspect-ratio:1}
+section{padding:12px}section label{display:block;margin:12px 0 4px}
+textarea,section input{width:100%;box-sizing:border-box}
+#tela{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
+#tela iframe{flex:1;border:0;width:100%}
+#tela div{display:flex;gap:8px;justify-content:center;padding:8px}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1>📺 Meus Desenhos</h1><button id="bInicio">Início</button><button id="bPais">Pais</button></header>
+<main id="inicio"><section><input id="q" placeholder="🔎 Procurar desenho ou episódio"><p id="msg"></p></section>
+<div class="grade" id="grade"></div><section><button id="bMais" hidden>Ver mais</button></section></main>
+<section id="pais" hidden>
+<label>Chave da API do YouTube</label><input id="chave" type="password" autocomplete="off">
+<label>Canais liberados (um por linha, ex.: @nomedocanal)</label><textarea id="canais" rows="6"></textarea>
+<label>Bloquear títulos com estas palavras</label><textarea id="bloq" rows="3"></textarea>
+<p><button id="bSalvar">Salvar e atualizar</button></p><p id="status"></p>
+</section>
+<div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
+ sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<div><button id="bVoltar">⬅ Voltar</button><button id="bPlay">⏯ Pausar / tocar</button></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const ler=(k,p)=>{try{return JSON.parse(localStorage.getItem(k))??p}catch{return p}};
+const gravar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('status').textContent='Memória cheia: use menos canais.'}};
+let cfg=ler('cfg',{chave:'',canais:'',bloq:'gameplay, jogando, live, ao vivo, minecraft, roblox, free fire, fortnite, react'});
+let lista=ler('lista',[]), canal=null, limite=60, player, tocando=false;
+const limpo=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+async function api(rota,p){
+  const r=await fetch('https://www.googleapis.com/youtube/v3/'+rota+'?'+new URLSearchParams({...p,key:cfg.chave}));
+  const j=await r.json(); if(!r.ok) throw new Error(j.error?.message||r.status); return j;
+}
+const segundos=d=>{const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d||'')||[];return (+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)};
+async function atualizar(){
+  const novo=[], falhas=[];
+  const palavras=cfg.bloq.split(',').map(s=>limpo(s.trim())).filter(Boolean)
+    .map(p=>new RegExp('(^|[^a-z0-9])'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])'));
+  for(const nome of cfg.canais.split('\n').map(s=>s.trim()).filter(Boolean)){
+    try{
+      $('status').textContent='Carregando '+nome+'...';
+      const c=(await api('channels',{part:'snippet,contentDetails',forHandle:nome})).items?.[0];
+      if(!c){falhas.push(nome);continue}
+      const item={id:c.id,nome:c.snippet.title,capa:c.snippet.thumbnails.medium.url,videos:[]};
+      let pageToken='';
+      for(let pg=0;pg<10;pg++){
+        const l=await api('playlistItems',{part:'contentDetails',playlistId:c.contentDetails.relatedPlaylists.uploads,maxResults:50,pageToken});
+        const ids=l.items.map(i=>i.contentDetails.videoId).join(',');
+        if(ids) for(const v of (await api('videos',{part:'snippet,contentDetails,status,liveStreamingDetails',id:ids})).items){
+          const t=limpo(v.snippet.title);
+          if(v.liveStreamingDetails||v.snippet.liveBroadcastContent!=='none'||!v.status.embeddable) continue;
+          if(segundos(v.contentDetails.duration)<=180||palavras.some(r=>r.test(t))) continue;
+          item.videos.push({id:v.id,t:v.snippet.title});
+        }
+        pageToken=l.nextPageToken; if(!pageToken) break;
+      }
+      novo.push(item);
+    }catch(e){falhas.push(nome+' ('+e.message+')')}
+  }
+  if(novo.length||!cfg.canais.trim()){lista=novo;gravar('lista',lista)}
+  $('status').textContent=falhas.length?'Não carregou: '+falhas.join('; '):'Pronto!';
+  mostrar();
+}
+function cartao(img,texto,acao,classe){
+  const b=document.createElement('button'),i=document.createElement('img'),s=document.createElement('span');
+  i.src=img;i.alt='';i.loading='lazy';s.textContent=texto;b.className=classe||'';b.append(i,s);b.onclick=acao;return b;
+}
+function mostrar(){
+  const q=limpo($('q').value.trim()), g=$('grade'); g.replaceChildren();
+  let videos=null;
+  if(q) videos=lista.flatMap(c=>c.videos.filter(v=>limpo(c.nome+' '+v.t).includes(q)));
+  else if(canal) videos=canal.videos;
+  if(videos) videos.slice(0,limite).forEach(v=>g.append(cartao('https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg',v.t,()=>tocar(v.id))));
+  else lista.forEach(c=>g.append(cartao(c.capa,c.nome,()=>{canal=c;limite=60;mostrar()},'canal')));
+  $('bMais').hidden=!videos||videos.length<=limite;
+  $('msg').textContent=!lista.length?'Peça para o papai adicionar os desenhos.':videos&&!videos.length?'Nenhum desenho encontrado.':'';
+}
+function tocar(id){
+  $('tela').hidden=false;tocando=true;
+  $('player').src='https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin});
+  if(window.YT&&!player) player=new YT.Player('player',{events:{onStateChange:e=>{if(e.data===0)fechar()}}});
+  history.pushState({v:1},'');$('bPlay').focus();
+}
+function fechar(){if(tocando)history.back()}
+onpopstate=()=>{tocando=false;$('tela').hidden=true;player?.stopVideo?.()};
+$('bVoltar').onclick=fechar;
+$('bPlay').onclick=()=>{if(player?.getPlayerState)player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
+$('q').oninput=()=>{limite=60;mostrar()};
+$('bMais').onclick=()=>{limite+=60;mostrar()};
+$('bInicio').onclick=()=>{canal=null;$('q').value='';$('pais').hidden=true;$('inicio').hidden=false;mostrar()};
+$('bPais').onclick=()=>{
+  const a=6+Math.floor(Math.random()*4),b=6+Math.floor(Math.random()*4);
+  if(+prompt('Só para os pais: quanto é '+a+' x '+b+'?')!==a*b)return;
+  $('chave').value=cfg.chave;$('canais').value=cfg.canais;$('bloq').value=cfg.bloq;
+  $('pais').hidden=false;$('inicio').hidden=true;
+};
+$('bSalvar').onclick=async()=>{
+  cfg={chave:$('chave').value.trim(),canais:$('canais').value,bloq:$('bloq').value};gravar('cfg',cfg);
+  $('bSalvar').disabled=true;await atualizar();$('bSalvar').disabled=false;
+};
+// controle remoto do Fire TV
+addEventListener('keydown',e=>{
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;
+  const a=document.activeElement;
+  if(/INPUT|TEXTAREA/.test(a.tagName)&&d[0])return;
+  const c=x=>{const r=x.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]};
+  const todos=[...document.querySelectorAll('button,input,textarea')].filter(x=>x.offsetParent&&(!tocando||$('tela').contains(x)));
+  const o=a===document.body?[0,0]:c(a);let melhor,n=1e9;
+  for(const x of todos){if(x===a)continue;const p=c(x),dx=p[0]-o[0],dy=p[1]-o[1],f=dx*d[0]+dy*d[1];
+    if(f<=5)continue;const s=f+3*Math.abs(dx*d[1]+dy*d[0]);if(s<n){n=s;melhor=x}}
+  if(melhor){e.preventDefault();melhor.focus();melhor.scrollIntoView({block:'nearest'})}
+});
+mostrar();
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body></html>
