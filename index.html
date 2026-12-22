@@ -31,7 +31,7 @@ textarea,section input{width:100%;box-sizing:border-box}
 <label>Canais liberados</label><textarea id="canais" rows="6" readonly></textarea>
 <label>Bloquear títulos com estas palavras</label><textarea id="bloq" rows="3" readonly></textarea>
 <p><button id="bSalvar">Salvar e atualizar</button></p><p id="status"></p>
-<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Receber chave pelo celular</button></p>
+<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Receber chave pelo celular</button> <button id="bBaixar">⬇️ Baixar o app (QR)</button></p>
 <div id="qr"></div>
 </section>
 <div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
@@ -166,6 +166,15 @@ function comQR(feito){
   sc.onload=feito;sc.onerror=()=>{$('status').textContent='Sem internet para gerar o QR.'};
   document.head.append(sc);
 }
+$('bBaixar').onclick=()=>{
+  limparQR();
+  comQR(()=>{
+    const q=qrcode(0,'M');q.addData('https://desenhos.clickteclem.com/');q.make();
+    const i=new Image();i.src=q.createDataURL(5,16);i.alt='QR para baixar o app';i.style.maxWidth='100%';
+    const p=document.createElement('p');p.textContent='Leia com a câmera ou digite desenhos.clickteclem.com';
+    $('qr').replaceChildren(p,i);i.onload=()=>i.scrollIntoView({block:'nearest'});
+  });
+};
 $('bQR').onclick=async()=>{
   limparQR();
   const par=await crypto.subtle.generateKey({...RSA,modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},false,['encrypt','decrypt']);
