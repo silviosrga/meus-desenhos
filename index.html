@@ -88,28 +88,34 @@ function mostrar(){
   if(q) videos=lista.flatMap(c=>c.videos.filter(v=>limpo(c.nome+' '+v.t).includes(q)));
   else if(canal) videos=canal.videos;
   if(videos) videos.slice(0,limite).forEach(v=>g.append(cartao('https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg',v.t,()=>tocar(v.id))));
-  else lista.forEach(c=>g.append(cartao(c.capa,c.nome,()=>{canal=c;limite=60;mostrar()},'canal')));
+  else lista.forEach(c=>g.append(cartao(c.capa,c.nome,()=>{entrar();canal=c;limite=60;mostrar()},'canal')));
   $('bMais').hidden=!videos||videos.length<=limite;
   $('msg').textContent=!lista.length?'Peça para o papai adicionar os desenhos.':videos&&!videos.length?'Nenhum desenho encontrado.':'';
 }
 function tocar(id){
   $('tela').hidden=false;tocando=true;
-  $('player').src='https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin});
+  $('player').contentWindow.location.replace('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin}));
   if(window.YT&&!player) player=new YT.Player('player',{events:{onStateChange:e=>{if(e.data===0)fechar()}}});
   history.pushState({v:1},'');$('bPlay').focus();
 }
 function fechar(){if(tocando)history.back()}
-onpopstate=()=>{tocando=false;$('tela').hidden=true;player?.stopVideo?.()};
+// Voltar do controle: video -> categoria/busca -> tela inicial -> sai
+function entrar(){if(!history.state)history.pushState({s:1},'')}
+function inicio(){canal=null;$('q').value='';$('pais').hidden=true;$('inicio').hidden=false;mostrar()}
+onpopstate=()=>{
+  if(tocando){tocando=false;$('tela').hidden=true;player?.stopVideo?.()}
+  else{inicio();$('grade').querySelector('button')?.focus()}
+};
 $('bVoltar').onclick=fechar;
 $('bPlay').onclick=()=>{if(player?.getPlayerState)player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
-$('q').oninput=()=>{limite=60;mostrar()};
+$('q').oninput=()=>{if($('q').value.trim())entrar();limite=60;mostrar()};
 $('bMais').onclick=()=>{limite+=60;mostrar()};
-$('bInicio').onclick=()=>{canal=null;$('q').value='';$('pais').hidden=true;$('inicio').hidden=false;mostrar()};
+$('bInicio').onclick=()=>{if(history.state)history.back();else inicio()};
 $('bPais').onclick=()=>{
   const a=6+Math.floor(Math.random()*4),b=6+Math.floor(Math.random()*4);
   if(+prompt('Só para os pais: quanto é '+a+' x '+b+'?')!==a*b)return;
   $('chave').value=cfg.chave;$('canais').value=cfg.canais;$('bloq').value=cfg.bloq;
-  $('pais').hidden=false;$('inicio').hidden=true;
+  entrar();$('pais').hidden=false;$('inicio').hidden=true;
 };
 $('bSalvar').onclick=async()=>{
   cfg={...cfg,chave:$('chave').value.trim(),em:0};gravar('cfg',cfg);
