@@ -92,15 +92,21 @@ function mostrar(){
   $('bMais').hidden=!videos||videos.length<=limite;
   $('msg').textContent=!lista.length?'Peça para o papai adicionar os desenhos.':videos&&!videos.length?'Nenhum desenho encontrado.':'';
 }
+// um iframe novo a cada video: mantem a ligacao com o player sem criar historico (o Voltar nao se perde)
+function trocar(src){
+  const velho=$('player'),n=velho.cloneNode();n.style.cssText='';
+  if(src)n.src=src;else n.removeAttribute('src');
+  velho.replaceWith(n);return n;
+}
 function tocar(id){
   $('tela').hidden=false;tocando=true;
-  $('player').contentWindow.location.replace('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin}));
-  if(window.YT&&!player) player=new YT.Player('player',{events:{onApiChange:semLegenda,onStateChange:e=>{if(e.data===1)semLegenda();if(e.data===0)fechar()}}});
+  const f=trocar('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin}));
+  player=window.YT?.Player?new YT.Player(f,{events:{onApiChange:semLegenda,onStateChange:e=>{if(e.data===1)semLegenda();if(e.data===0)fechar()}}}):null;
   ajustar();history.pushState({v:1},'');$('bPlay').focus();
 }
 function fechar(){if(tocando)history.back()}
 // desliga as legendas do player (recurso nao oficial do YouTube)
-function semLegenda(){try{player.unloadModule('captions');player.unloadModule('cc')}catch{}}
+function semLegenda(){try{player.unloadModule('captions');player.unloadModule('cc');player.setOption('captions','track',{})}catch{}}
 // Modo leve: desenha o player pequeno (cerca de 480p) e amplia, para o YouTube mandar resolucao menor
 function ajustar(){
   const p=$('player');p.style.cssText='';
@@ -117,7 +123,7 @@ rotuloLeve();
 function entrar(){if(!history.state)history.pushState({s:1},'')}
 function inicio(){canal=null;$('q').value='';$('pais').hidden=true;$('inicio').hidden=false;mostrar()}
 onpopstate=()=>{
-  if(tocando){tocando=false;$('tela').hidden=true;player?.stopVideo?.()}
+  if(tocando){tocando=false;$('tela').hidden=true;player=null;trocar()}
   else{inicio();$('grade').querySelector('button')?.focus()}
 };
 $('bVoltar').onclick=fechar;
