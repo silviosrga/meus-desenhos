@@ -19,7 +19,7 @@ section{padding:12px}section label{display:block;margin:12px 0 4px}
 textarea,section input{width:100%;box-sizing:border-box}
 #tela{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
 #tela iframe{flex:1;border:0;width:100%}
-#tela div{display:flex;gap:8px;justify-content:center;padding:8px}
+#tela div{display:flex;gap:8px;justify-content:center;padding:8px;margin-top:auto}
 [hidden]{display:none!important}
 </style></head><body>
 <header><h1>📺 Meus Desenhos</h1><button id="bInicio">Início</button><button id="bPais">Pais</button></header>
@@ -31,7 +31,7 @@ textarea,section input{width:100%;box-sizing:border-box}
 <label>Canais liberados</label><textarea id="canais" rows="6" readonly></textarea>
 <label>Bloquear títulos com estas palavras</label><textarea id="bloq" rows="3" readonly></textarea>
 <p><button id="bSalvar">Salvar e atualizar</button></p><p id="status"></p>
-<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Receber chave pelo celular</button> <button id="bBaixar">⬇️ Baixar o app (QR)</button> <button id="bAtualizar">🔄 Atualizar o app</button></p>
+<p><button id="bCopiar">📋 Copiar chave</button> <button id="bQR">📱 Receber chave pelo celular</button> <button id="bBaixar">⬇️ Baixar o app (QR)</button> <button id="bAtualizar">🔄 Atualizar o app</button> <button id="bLeve"></button></p>
 <div id="qr"></div>
 </section>
 <div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
@@ -96,9 +96,21 @@ function tocar(id){
   $('tela').hidden=false;tocando=true;
   $('player').contentWindow.location.replace('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin}));
   if(window.YT&&!player) player=new YT.Player('player',{events:{onStateChange:e=>{if(e.data===0)fechar()}}});
-  history.pushState({v:1},'');$('bPlay').focus();
+  ajustar();history.pushState({v:1},'');$('bPlay').focus();
 }
 function fechar(){if(tocando)history.back()}
+// Modo leve: desenha o player pequeno (cerca de 480p) e amplia, para o YouTube mandar resolucao menor
+function ajustar(){
+  const p=$('player');p.style.cssText='';
+  if(!ler('leve',false)||!tocando)return;
+  const d=devicePixelRatio||1,w=Math.round(854/d),h=Math.round(480/d),alto=$('tela').clientHeight-$('bVoltar').parentElement.offsetHeight;
+  const k=Math.min($('tela').clientWidth/w,alto/h);
+  p.style.cssText=`position:absolute;flex:none;width:${w}px;height:${h}px;left:${($('tela').clientWidth-w*k)/2}px;top:${(alto-h*k)/2}px;transform:scale(${k});transform-origin:0 0`;
+}
+addEventListener('resize',ajustar);
+const rotuloLeve=()=>$('bLeve').textContent='🐢 Modo leve: '+(ler('leve',false)?'ligado':'desligado');
+$('bLeve').onclick=()=>{gravar('leve',!ler('leve',false));rotuloLeve()};
+rotuloLeve();
 // Voltar do controle: video -> categoria/busca -> tela inicial -> sai
 function entrar(){if(!history.state)history.pushState({s:1},'')}
 function inicio(){canal=null;$('q').value='';$('pais').hidden=true;$('inicio').hidden=false;mostrar()}
