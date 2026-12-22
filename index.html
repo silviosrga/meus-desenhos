@@ -19,7 +19,7 @@ section{padding:12px}section label{display:block;margin:12px 0 4px}
 textarea,section input{width:100%;box-sizing:border-box}
 #tela{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
 #tela iframe{flex:1;border:0;width:100%}
-#tela div{display:flex;gap:8px;justify-content:center;padding:8px;position:absolute;left:0;right:0;bottom:0;transition:opacity .3s}
+#tela div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px;position:absolute;left:0;right:0;bottom:0;transition:opacity .3s}
 #tela.cheio div{opacity:0}
 [hidden]{display:none!important}
 </style></head><body>
@@ -37,7 +37,7 @@ textarea,section input{width:100%;box-sizing:border-box}
 </section>
 <div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
  sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-<div><button id="bVoltar">⬅ Voltar</button><button id="bPlay">⏯ Pausar / tocar</button></div></div>
+<div><button id="bVoltar">⬅ Voltar</button><button id="bAnt">⏮ Anterior</button><button id="bPlay">⏯ Pausar / tocar</button><button id="bProx">Próximo ⏭</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const ler=(k,p)=>{try{return JSON.parse(localStorage.getItem(k))??p}catch{return p}};
@@ -88,7 +88,7 @@ function mostrar(){
   let videos=null;
   if(q) videos=lista.flatMap(c=>c.videos.filter(v=>limpo(c.nome+' '+v.t).includes(q)));
   else if(canal) videos=canal.videos;
-  if(videos) videos.slice(0,limite).forEach(v=>g.append(cartao('https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg',v.t,()=>tocar(v.id))));
+  if(videos) videos.slice(0,limite).forEach((v,i)=>g.append(cartao('https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg',v.t,()=>{fila=videos;pos=i;tocar(v.id)})));
   else lista.forEach(c=>g.append(cartao(c.capa,c.nome,()=>{entrar();canal=c;limite=60;mostrar()},'canal')));
   $('bMais').hidden=!videos||videos.length<=limite;
   $('msg').textContent=!lista.length?'Peça para o papai adicionar os desenhos.':videos&&!videos.length?'Nenhum desenho encontrado.':'';
@@ -99,11 +99,22 @@ function trocar(src){
   if(src)n.src=src;else n.removeAttribute('src');
   velho.replaceWith(n);return n;
 }
+// sequencia: a mesma lista que estava na tela (canal, categoria ou busca), so com videos aprovados
+let fila=[],pos=0;
+function ir(p){
+  if(!tocando||p<0||p>=fila.length)return;
+  pos=p;const id=fila[p].id;
+  if(player?.loadVideoById)player.loadVideoById(id);else carregar(id);
+}
 function tocar(id){
   $('tela').hidden=false;tocando=true;
+  carregar(id);
+  history.pushState({v:1},'');$('bPlay').focus();mostrarBotoes();
+}
+function carregar(id){
   const f=trocar('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin}));
-  player=window.YT?.Player?new YT.Player(f,{events:{onApiChange:semLegenda,onStateChange:e=>{if(e.data===1)semLegenda();if(e.data===0)fechar()}}}):null;
-  ajustar();history.pushState({v:1},'');$('bPlay').focus();mostrarBotoes();
+  player=window.YT?.Player?new YT.Player(f,{events:{onApiChange:semLegenda,onStateChange:e=>{if(e.data===1)semLegenda();if(e.data===0){if(pos+1<fila.length)ir(pos+1);else fechar()}}}}):null;
+  ajustar();
 }
 function fechar(){if(tocando)history.back()}
 // desliga as legendas do player (recurso nao oficial do YouTube)
@@ -141,6 +152,8 @@ onpopstate=()=>{
   else{inicio();$('grade').querySelector('button')?.focus()}
 };
 $('bVoltar').onclick=fechar;
+$('bAnt').onclick=()=>ir(pos-1);
+$('bProx').onclick=()=>ir(pos+1);
 $('bPlay').onclick=()=>{if(player?.getPlayerState)player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
 $('q').oninput=()=>{if($('q').value.trim())entrar();limite=60;mostrar()};
 $('bMais').onclick=()=>{limite+=60;mostrar()};
