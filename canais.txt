@@ -27,6 +27,8 @@
 @PJMasksemPortugues
 @BabyFirstBrasil
 @OShowDaLuna
+@ChavesEmPortuguesOficial
+@WBKidsBrasil
 
 -gameplay
 -jogando
