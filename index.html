@@ -27,8 +27,9 @@ textarea,section input{width:100%;box-sizing:border-box}
 <div class="grade" id="grade"></div><section><button id="bMais" hidden>Ver mais</button></section></main>
 <section id="pais" hidden>
 <label>Chave da API do YouTube</label><input id="chave" type="password" autocomplete="off">
-<label>Canais liberados (um por linha, ex.: @nomedocanal)</label><textarea id="canais" rows="6"></textarea>
-<label>Bloquear títulos com estas palavras</label><textarea id="bloq" rows="3"></textarea>
+<p><a href="https://github.com/silviosrga/meus-desenhos/edit/main/canais.txt" target="_blank" style="color:#ffd23f">✏️ Editar a lista (vale para todos os aparelhos)</a></p>
+<label>Canais liberados</label><textarea id="canais" rows="6" readonly></textarea>
+<label>Bloquear títulos com estas palavras</label><textarea id="bloq" rows="3" readonly></textarea>
 <p><button id="bSalvar">Salvar e atualizar</button></p><p id="status"></p>
 </section>
 <div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
@@ -40,11 +41,6 @@ const ler=(k,p)=>{try{return JSON.parse(localStorage.getItem(k))??p}catch{return
 const gravar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('status').textContent='Memória cheia: use menos canais.'}};
 let cfg=ler('cfg',{chave:'',canais:'',bloq:'gameplay, jogando, live, ao vivo, minecraft, roblox, free fire, fortnite, react'});
 let lista=ler('lista',[]), canal=null, limite=60, player, tocando=false;
-const PADRAO='brcartoonnetworkvideos OReinoInfantil Contosdefadascomagigi CaillouPortugueseWildbrain OsHeróisdaCidadePortuguês AsMeninasSuperpoderosasBR PicaPau DiscoveryKidsBR BiaeNinoOficial 3palavrinhas BobZoom PeixonauTube UrsossemCursobr turmadamonica AventurascomosKratts NickelodeonEmPortugues Ben10Brasil Mashaurso TomtheTowTruck_Portuguese palavracantada historiadeninarbr.bedtimes9446 Miraculous_Ladybug_Brasil MarvelHQBR PJMasksemPortugues BabyFirstBrasil OShowDaLuna'.split(' ').map(c=>'@'+c);
-if(cfg.v!==2){
-  const meus=cfg.canais.split('\n').map(c=>c.trim()).filter(c=>c.startsWith('@'));
-  cfg={...cfg,v:2,canais:[...new Set([...meus,...PADRAO])].join('\n')};gravar('cfg',cfg);
-}
 const limpo=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 async function api(rota,p){
   const r=await fetch('https://www.googleapis.com/youtube/v3/'+rota+'?'+new URLSearchParams({...p,key:cfg.chave}));
@@ -114,8 +110,8 @@ $('bPais').onclick=()=>{
   $('pais').hidden=false;$('inicio').hidden=true;
 };
 $('bSalvar').onclick=async()=>{
-  cfg={...cfg,carregado:1,chave:$('chave').value.trim(),canais:$('canais').value,bloq:$('bloq').value};gravar('cfg',cfg);
-  $('bSalvar').disabled=true;await atualizar();$('bSalvar').disabled=false;
+  cfg={...cfg,chave:$('chave').value.trim(),em:0};gravar('cfg',cfg);
+  $('bSalvar').disabled=true;await sincronizar();$('canais').value=cfg.canais;$('bloq').value=cfg.bloq;$('bSalvar').disabled=false;
 };
 // controle remoto do Fire TV
 addEventListener('keydown',e=>{
@@ -130,10 +126,27 @@ addEventListener('keydown',e=>{
   if(melhor){e.preventDefault();melhor.focus();melhor.scrollIntoView({block:'nearest'})}
 });
 mostrar();
-if(cfg.chave&&!cfg.carregado){
-  $('msg').textContent='Carregando os desenhos, aguarde...';
-  atualizar().then(()=>{cfg.carregado=1;gravar('cfg',cfg)});
+// a lista de canais vem do arquivo canais.txt, igual para todos os aparelhos
+let rodando=null;
+function sincronizar(){return rodando??=ler_lista().finally(()=>rodando=null)}
+async function ler_lista(){
+  let mudou=false;
+  try{
+    const r=await fetch('canais.txt',{cache:'no-store'});
+    if(r.ok){
+      const l=(await r.text()).split('\n').map(x=>x.trim());
+      const canais=l.filter(x=>x.startsWith('@')).join('\n'), bloq=l.filter(x=>x.startsWith('-')).map(x=>x.slice(1).trim()).join(', ');
+      if(canais){mudou=canais!==cfg.canais||bloq!==cfg.bloq;cfg={...cfg,canais,bloq};if(mudou)cfg.em=0;gravar('cfg',cfg)}
+    }
+  }catch{}
+  if(cfg.chave&&!(Date.now()-cfg.em<864e5)){
+    $('msg').textContent='Carregando os desenhos, aguarde...';
+    await atualizar();
+    if($('status').textContent==='Pronto!'){cfg.em=Date.now();gravar('cfg',cfg)}
+  }
 }
+sincronizar();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sincronizar()});
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body></html>
