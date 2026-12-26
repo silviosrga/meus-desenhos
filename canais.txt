@@ -29,6 +29,7 @@
 @OShowDaLuna
 @ChavesEmPortuguesOficial
 @WBKidsBrasil
+@MrBeast
 
 -gameplay
 -jogando
