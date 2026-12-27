@@ -158,13 +158,8 @@ $('bProx').onclick=()=>ir(pos+1);
 $('bIdioma').onclick=()=>{
   const a=6+Math.floor(Math.random()*4),b=6+Math.floor(Math.random()*4);
   if(+prompt('Só para os pais: quanto é '+a+' x '+b+'?')!==a*b)return;
-  encolher();location.href='desenhos://cursor';
+  $('player').style.cssText='';location.href='desenhos://cursor';
 };
-// desenha o player 2,5x maior e reduz, para caber mais idiomas na lista do menu
-function encolher(){
-  const p=$('player'),k=2.5,w=$('tela').clientWidth,h=$('tela').clientHeight-$('bVoltar').parentElement.offsetHeight;
-  p.style.cssText=`position:absolute;flex:none;left:0;top:0;width:${w*k}px;height:${h*k}px;transform:scale(${1/k});transform-origin:0 0`;
-}
 function fimCursor(){document.activeElement?.blur();ajustar();$('bPlay').focus();mostrarBotoes()}
 $('bPlay').onclick=()=>{if(player?.getPlayerState)player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
 $('q').oninput=()=>{if($('q').value.trim())entrar();limite=60;mostrar()};
