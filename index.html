@@ -112,7 +112,7 @@ function tocar(id){
   history.pushState({v:1},'');$('bPlay').focus();mostrarBotoes();
 }
 function carregar(id){
-  const f=trocar('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,enablejsapi:1,origin:location.origin}));
+  const f=trocar('https://www.youtube.com/embed/'+id+'?'+new URLSearchParams({autoplay:1,rel:0,fs:0,playsinline:1,hl:'pt-BR',enablejsapi:1,origin:location.origin}));
   player=window.YT?.Player?new YT.Player(f,{events:{onApiChange:semLegenda,onStateChange:e=>{if(e.data===1)semLegenda();if(e.data===0){if(pos+1<fila.length)ir(pos+1);else fechar()}}}}):null;
   ajustar();
 }
