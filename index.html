@@ -37,7 +37,7 @@ textarea,section input{width:100%;box-sizing:border-box}
 </section>
 <div id="tela" hidden><iframe id="player" title="Vídeo" allow="autoplay; encrypted-media; fullscreen"
  sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-<div><button id="bVoltar">⬅ Voltar</button><button id="bAnt">⏮ Anterior</button><button id="bPlay">⏯ Pausar / tocar</button><button id="bProx">Próximo ⏭</button></div></div>
+<div><button id="bVoltar">⬅ Voltar</button><button id="bAnt">⏮ Anterior</button><button id="bPlay">⏯ Pausar / tocar</button><button id="bProx">Próximo ⏭</button><button id="bIdioma" hidden>🌐 Idioma</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const ler=(k,p)=>{try{return JSON.parse(localStorage.getItem(k))??p}catch{return p}};
@@ -107,7 +107,7 @@ function ir(p){
   if(player?.loadVideoById)player.loadVideoById(id);else carregar(id);
 }
 function tocar(id){
-  $('tela').hidden=false;tocando=true;
+  $('tela').hidden=false;tocando=true;$('bIdioma').hidden=!window.apkCursor;
   carregar(id);
   history.pushState({v:1},'');$('bPlay').focus();mostrarBotoes();
 }
@@ -154,6 +154,13 @@ onpopstate=()=>{
 $('bVoltar').onclick=fechar;
 $('bAnt').onclick=()=>ir(pos-1);
 $('bProx').onclick=()=>ir(pos+1);
+// Idioma (so no app 1.2): liga o cursor do controle para clicar na engrenagem do player
+$('bIdioma').onclick=()=>{
+  const a=6+Math.floor(Math.random()*4),b=6+Math.floor(Math.random()*4);
+  if(+prompt('Só para os pais: quanto é '+a+' x '+b+'?')!==a*b)return;
+  $('player').style.cssText='';location.href='desenhos://cursor';
+};
+function fimCursor(){document.activeElement?.blur();ajustar();$('bPlay').focus();mostrarBotoes()}
 $('bPlay').onclick=()=>{if(player?.getPlayerState)player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
 $('q').oninput=()=>{if($('q').value.trim())entrar();limite=60;mostrar()};
 $('bMais').onclick=()=>{limite+=60;mostrar()};
